@@ -1,52 +1,35 @@
 // src/lib/api.js
 import axios from "axios";
 
-const BASE =
-  (import.meta.env.VITE_API_BASE || "http://localhost:3001").replace(/\/+$/, "");
-
 const api = axios.create({
-  baseURL: BASE,
-  withCredentials: true,
-  headers: { "Content-Type": "application/json" },
+  baseURL: import.meta.env.VITE_API_BASE?.replace(/\/+$/, "") || "",
+  // withCredentials: true, // mở nếu BE dùng cookie
 });
 
-export const getToken = () => localStorage.getItem("token") || "";
-
-export const setAuthToken = (token) => {
-  if (token) {
-    localStorage.setItem("token", token);
-    api.defaults.headers.common.Authorization = `Bearer ${token}`;
-  } else {
-    clearAuthToken();
-  }
-};
-
-export const clearAuthToken = () => {
-  delete api.defaults.headers.common.Authorization;
-  localStorage.removeItem("token");
-};
-
-// Gắn token tự động
+// đọc token từ localStorage trước mỗi request
 api.interceptors.request.use((config) => {
-  const t = getToken();
-  if (t && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${t}`;
-  }
+  const token = localStorage.getItem("token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-// Bắt 401 → dọn token (AuthContext sẽ xử lý giao diện)
-let handling401 = false;
+// gom lỗi 401 cho đồng nhất
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err?.response?.status === 401 && !handling401) {
-      handling401 = true;
-      clearAuthToken();
-      setTimeout(() => (handling401 = false), 400);
+    const status = err?.response?.status;
+    if (status === 401) {
+      // để AuthContext xử lý logout; ném error ra cho UI
     }
     return Promise.reject(err);
   }
 );
+
+export function setAuthToken(token) {
+  if (token) localStorage.setItem("token", token);
+}
+export function clearAuthToken() {
+  localStorage.removeItem("token");
+}
 
 export default api;

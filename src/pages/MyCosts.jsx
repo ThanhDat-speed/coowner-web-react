@@ -1,51 +1,47 @@
-// src/pages/MyCosts.jsx
 import { useEffect, useState } from "react";
 import api from "../lib/api";
 
 export default function MyCosts() {
   const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(false);
-
-  const load = async () => {
-    setLoading(true);
-    try {
-      const { data } = await api.get("/api/settlements/my");
-      setRows(Array.isArray(data) ? data : []);
-    } catch {
-      setRows([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    load();
+    let mounted = true;
+    (async () => {
+      try {
+        const { data } = await api.get("/api/settlements/my");
+        if (mounted) setRows(Array.isArray(data) ? data : []);
+      } catch (e) {
+        void e;
+        if (mounted) setError("Không tải được dữ liệu");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => { mounted = false; };
   }, []);
 
-  return (
-    <div className="grid gap-4">
-      <h1 className="text-xl font-semibold">Chi phí cá nhân</h1>
+  if (loading) return <div className="p-4">Đang tải…</div>;
+  if (error) return <div className="p-4 text-red-600">{error}</div>;
 
-      <div className="bg-white rounded shadow overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-100">
-            <tr>
-              <th className="text-left px-3 py-2">Thời gian</th>
-              <th className="text-right px-3 py-2">Số tiền</th>
-              <th className="text-left px-3 py-2">Ghi chú</th>
+  return (
+    <div className="p-4">
+      <h1 className="text-xl font-semibold mb-4">Chi phí của tôi</h1>
+      <div className="overflow-x-auto">
+        <table className="min-w-[520px] border rounded">
+          <thead>
+            <tr className="bg-gray-100">
+              <th className="px-3 py-2 text-left">Kỳ</th>
+              <th className="px-3 py-2 text-right">Số tiền</th>
+              <th className="px-3 py-2 text-left">Ghi chú</th>
             </tr>
           </thead>
           <tbody>
-            {loading ? (
+            {rows.length === 0 ? (
               <tr>
-                <td className="px-3 py-3 text-gray-500" colSpan={3}>
-                  Đang tải…
-                </td>
-              </tr>
-            ) : rows.length === 0 ? (
-              <tr>
-                <td className="px-3 py-3 text-gray-500" colSpan={3}>
-                  Chưa có dữ liệu.
+                <td colSpan={3} className="px-3 py-4 text-center text-gray-500">
+                  Không có dữ liệu
                 </td>
               </tr>
             ) : (
